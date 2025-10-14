@@ -1,0 +1,52 @@
+databaseChangeLog:
+  - changeSet:
+      id: 002-create-rule-conditions
+      author: alla
+      changes:
+        - createTable:
+            tableName: rule_conditions
+            columns:
+              - column:
+                  name: id
+                  type: bigserial
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: rule_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: query
+                  type: varchar(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: arguments
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: negate
+                  type: boolean
+                  constraints:
+                    nullable: false
+              - column:
+                  name: position
+                  type: int
+                  constraints:
+                    nullable: false
+        - addForeignKeyConstraint:
+            baseTableName: rule_conditions
+            baseColumnNames: rule_id
+            constraintName: fk_rule_conditions_rule
+            referencedTableName: rules
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - createIndex:
+            tableName: rule_conditions
+            indexName: idx_rule_conditions_rule_id
+            columns:
+              - column:
+                  name: rule_id
