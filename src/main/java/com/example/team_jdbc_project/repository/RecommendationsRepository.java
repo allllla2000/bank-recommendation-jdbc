@@ -7,6 +7,7 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import java.time.Duration;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -60,6 +61,25 @@ public class RecommendationsRepository {
         );
     }
 
+    public Optional<UUID> findUserIdByUsername(String username) {
+        String sql = "SELECT id FROM users WHERE username = ?";
+        try {
+            UUID userId = jdbc.queryForObject(sql, UUID.class, username);
+            return Optional.ofNullable(userId);
+        } catch (org.springframework.dao.EmptyResultDataAccessException e) {
+            return Optional.empty();
+        }
+    }
+
+    public Optional<String> findFullNameByUserId(UUID userId) {
+        String sql = "SELECT full_name FROM users WHERE id = ?";
+        try {
+            String fullName = jdbc.queryForObject(sql, String.class, userId);
+            return Optional.ofNullable(fullName);
+        } catch (org.springframework.dao.EmptyResultDataAccessException e) {
+            return Optional.empty();
+        }
+    }
 
 
     public UserAgg loadAggregates(UUID userId) {

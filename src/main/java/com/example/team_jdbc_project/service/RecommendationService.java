@@ -1,7 +1,7 @@
 package com.example.team_jdbc_project.service;
 
 import com.example.team_jdbc_project.dto.RecommendationDto;
-import com.example.team_jdbc_project.dto.RecommendationResponse;
+import com.example.team_jdbc_project.rulesapi.dto.RecommendationProduct;
 import com.example.team_jdbc_project.repository.RecommendationsRepository;
 import com.example.team_jdbc_project.rules.RecommendationRuleSet;
 import com.example.team_jdbc_project.rulesdb.repo.RuleJpaRepository;
@@ -28,24 +28,66 @@ public class RecommendationService {
         this.evaluator = new DynamicRuleEvaluator(jdbcRepo);
     }
 
-    public RecommendationResponse getForUser(UUID userId) {
-        var out = new ArrayList<RecommendationDto>();
+    public com.example.team_jdbc_project.rulesapi.dto.RecommendationResponse getForUser(UUID userId) {
+        var products = new ArrayList<RecommendationProduct>(); // ← ИЗМЕНИТЬ ТИП
 
         for (var rule : fixedRules) {
-            rule.evaluate(userId).ifPresent(out::add);
+            rule.evaluate(userId).ifPresent(dto -> {
+                products.add(new RecommendationProduct( // ← ДОБАВИТЬ ПРЕОБРАЗОВАНИЕ
+                        dto.getId().toString(),
+                        dto.getName(),
+                        dto.getText()
+                ));
+            });
         }
 
         dynamicRepo.findAllByActiveTrueOrderByProductNameAsc()
                 .forEach(r -> {
                     if (evaluator.evaluate(r.getConditions(), userId)) {
-                        out.add(new RecommendationDto(
-                                r.getProductId(),
+                        products.add(new RecommendationProduct( // ← ДОБАВИТЬ ПРЕОБРАЗОВАНИЕ
+                                r.getProductId().toString(),
+                                r.getProductName(),
+                                r.getProductText()
+                        ));
+                    }
+                });
+        String fullName = jdbcRepo.findFullNameByUserId(userId).orElse("Пользователь");
+
+        return new com.example.team_jdbc_project.rulesapi.dto.RecommendationResponse(fullName, products);
+    }
+
+    public com.example.team_jdbc_project.rulesapi.dto.RecommendationResponse getRecommendations(String username) {
+        UUID userId = jdbcRepo.findUserIdByUsername(username).orElse(null);
+
+        if (userId == null) {
+            return new com.example.team_jdbc_project.rulesapi.dto.RecommendationResponse(username, List.of());
+        }
+
+        var products = new ArrayList<RecommendationProduct>();
+
+        for (var rule : fixedRules) {
+            rule.evaluate(userId).ifPresent(dto -> {
+                products.add(new RecommendationProduct(
+                        dto.getId().toString(),
+                        dto.getName(),
+                        dto.getText()
+                ));
+            });
+        }
+
+        dynamicRepo.findAllByActiveTrueOrderByProductNameAsc()
+                .forEach(r -> {
+                    if (evaluator.evaluate(r.getConditions(), userId)) {
+                        products.add(new RecommendationProduct(
+                                r.getProductId().toString(),
                                 r.getProductName(),
                                 r.getProductText()
                         ));
                     }
                 });
 
-        return new RecommendationResponse(userId, out);
+        String fullName = jdbcRepo.findFullNameByUserId(userId).orElse(username);
+
+        return new com.example.team_jdbc_project.rulesapi.dto.RecommendationResponse(fullName, products);
     }
 }

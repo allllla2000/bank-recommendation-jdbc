@@ -1,6 +1,6 @@
 package com.example.team_jdbc_project.web;
 
-import com.example.team_jdbc_project.dto.RecommendationResponse;
+import com.example.team_jdbc_project.rulesapi.dto.RecommendationResponse;
 import com.example.team_jdbc_project.service.RecommendationService;
 import org.springframework.web.bind.annotation.*;
 
