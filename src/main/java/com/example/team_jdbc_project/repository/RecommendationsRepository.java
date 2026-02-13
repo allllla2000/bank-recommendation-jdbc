@@ -1,6 +1,10 @@
 package com.example.team_jdbc_project.repository;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+
+import java.time.Duration;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -8,9 +12,55 @@ import java.util.UUID;
 @Repository
 public class RecommendationsRepository {
 
+    private final Cache<String, Boolean> userOfCache =
+            Caffeine.newBuilder().maximumSize(100_000).expireAfterWrite(Duration.ofMinutes(10)).build();
+
+    private final Cache<String, Integer> txCountCache =
+            Caffeine.newBuilder().maximumSize(100_000).expireAfterWrite(Duration.ofMinutes(10)).build();
+
+    private final Cache<String, java.math.BigDecimal> sumCache =
+            Caffeine.newBuilder().maximumSize(100_000).expireAfterWrite(Duration.ofMinutes(10)).build();
+
     private final JdbcTemplate jdbc;
 
     public RecommendationsRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+
+    public boolean userOf(UUID userId, String productType) {
+        String key = userId + "|USER_OF|" + productType;
+        return userOfCache.get(key, k ->
+                Boolean.TRUE.equals(jdbc.queryForObject("""
+            SELECT CASE WHEN COUNT(*) > 0 THEN TRUE ELSE FALSE END
+            FROM TRANSACTIONS t
+            JOIN PRODUCTS p ON p.ID = t.PRODUCT_ID
+            WHERE t.USER_ID = ? AND p.TYPE = ?
+        """, Boolean.class, userId, productType))
+        );
+    }
+
+    public int txCountByProductType(UUID userId, String productType) {
+        String key = userId + "|COUNT|" + productType;
+        return txCountCache.get(key, k ->
+                jdbc.queryForObject("""
+            SELECT COALESCE(COUNT(*),0)
+            FROM TRANSACTIONS t
+            JOIN PRODUCTS p ON p.ID = t.PRODUCT_ID
+            WHERE t.USER_ID = ? AND p.TYPE = ?
+        """, Integer.class, userId, productType)
+        );
+    }
+    public java.math.BigDecimal sumBy(UUID userId, String productType, String txType) {
+        String key = userId + "|SUM|" + productType + "|" + txType;
+        return sumCache.get(key, k ->
+                jdbc.queryForObject("""
+            SELECT COALESCE(SUM(t.AMOUNT),0)
+            FROM TRANSACTIONS t
+            JOIN PRODUCTS p ON p.ID = t.PRODUCT_ID
+            WHERE t.USER_ID = ? AND p.TYPE = ? AND t.TYPE = ?
+        """, java.math.BigDecimal.class, userId, productType, txType)
+        );
+    }
+
+
 
     public UserAgg loadAggregates(UUID userId) {
         return jdbc.queryForObject("""
